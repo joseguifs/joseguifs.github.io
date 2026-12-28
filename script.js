@@ -1,21 +1,6 @@
 'use strict';
 
-const root = document.documentElement;
 const $ = id => document.getElementById(id);
-
-/* Tema */
-const themeButton = $('theme-toggle');
-function labelTheme() {
-  const label = root.dataset.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro';
-  themeButton.setAttribute('aria-label', label);
-  themeButton.title = label;
-}
-labelTheme();
-themeButton.addEventListener('click', () => {
-  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('theme', root.dataset.theme); } catch (_) {}
-  labelTheme();
-});
 
 /* Simulação de idempotência: com a mesma chave, só a primeira requisição gera cobrança. */
 const PRICE = 64.9;
