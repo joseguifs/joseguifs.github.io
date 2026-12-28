@@ -1,150 +1,111 @@
 'use strict';
 
 const root = document.documentElement;
-const themeButton = document.getElementById('theme-toggle');
-const themeColor = document.querySelector('meta[name="theme-color"]');
-document.getElementById('year').textContent = new Date().getFullYear();
+const $ = id => document.getElementById(id);
 
-function updateTheme() {
-  const light = root.dataset.theme === 'light';
-  const label = `Ativar tema ${light ? 'escuro' : 'claro'}`;
+/* Tema */
+const themeButton = $('theme-toggle');
+function labelTheme() {
+  const label = root.dataset.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro';
   themeButton.setAttribute('aria-label', label);
   themeButton.title = label;
-  themeColor.content = light ? '#f7f8f2' : '#10120f';
 }
-updateTheme();
+labelTheme();
 themeButton.addEventListener('click', () => {
-  root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem('theme', root.dataset.theme); } catch (_) {}
-  updateTheme();
+  labelTheme();
 });
 
-const menuButton = document.getElementById('menu-toggle');
-const navLinks = document.getElementById('nav-links');
-function closeMenu() {
-  navLinks.classList.remove('open');
-  menuButton.setAttribute('aria-expanded', 'false');
-  menuButton.setAttribute('aria-label', 'Abrir menu');
+/* Simulação de idempotência: com a mesma chave, só a primeira requisição gera cobrança. */
+const PRICE = 64.9;
+const MAX_ROWS = 4;
+const money = value => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const keyInput = $('demo-key');
+const log = $('demo-log');
+const total = $('demo-total');
+const resetButton = $('demo-reset');
+const hint = total.textContent;
+let requests = 0;
+let charges = 0;
+let orderKey = newKey();
+
+function newKey() {
+  return Math.random().toString(16).slice(2, 8).padEnd(6, '0');
 }
-menuButton.addEventListener('click', () => {
-  const open = navLinks.classList.toggle('open');
-  menuButton.setAttribute('aria-expanded', String(open));
-  menuButton.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
-});
-navLinks.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
-document.addEventListener('click', event => {
-  if (!event.target.closest('.nav')) closeMenu();
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && navLinks.classList.contains('open')) {
-    closeMenu();
-    menuButton.focus();
-  }
-});
-matchMedia('(min-width: 581px)').addEventListener('change', event => {
-  if (event.matches) closeMenu();
-});
-
-const chips = document.querySelectorAll('.chip');
-const projects = document.querySelectorAll('.project');
-const projectCount = document.getElementById('project-count');
-chips.forEach(chip => chip.addEventListener('click', () => {
-  chips.forEach(item => {
-    const selected = item === chip;
-    item.classList.toggle('active', selected);
-    item.setAttribute('aria-pressed', String(selected));
-  });
-  let count = 0;
-  projects.forEach(project => {
-    const visible = chip.dataset.filter === 'all' || project.dataset.tags.split(' ').includes(chip.dataset.filter);
-    project.hidden = !visible;
-    if (visible) { count++; project.classList.add('visible'); }
-  });
-  projectCount.textContent = `${count} ${count === 1 ? 'projeto' : 'projetos'}`;
-}));
-
-const copyButton = document.getElementById('copy-email');
-const copyStatus = document.getElementById('copy-status');
-let copyReset;
-function fallbackCopy(value) {
-  const input = document.createElement('textarea');
-  input.value = value;
-  input.setAttribute('readonly', '');
-  input.style.cssText = 'position:fixed;left:-9999px;top:0;';
-  document.body.appendChild(input);
-  input.select();
-  let copied = false;
-  try { copied = document.execCommand('copy'); } catch (_) {}
-  input.remove();
-  copyButton.focus({ preventScroll: true });
-  return copied;
+function resetDemo() {
+  requests = 0;
+  charges = 0;
+  orderKey = newKey();
+  log.replaceChildren();
+  total.textContent = hint;
+  total.classList.remove('is-wrong');
+  resetButton.disabled = true;
 }
-copyButton.addEventListener('click', async () => {
-  clearTimeout(copyReset);
-  let copied = false;
-  copyButton.disabled = true;
+$('demo-pay').addEventListener('click', () => {
+  const withKey = keyInput.checked;
+  const charged = !withKey || charges === 0;
+  requests += 1;
+  if (charged) charges += 1;
+
+  const row = document.createElement('li');
+  row.value = requests;
+  row.className = charged ? 'is-charged' : 'is-same';
+  const key = document.createElement('span');
+  key.textContent = withKey ? `Chave ${orderKey}` : 'Sem chave';
+  const result = document.createElement('strong');
+  result.textContent = charged ? 'Cobrança criada' : 'Mesma cobrança devolvida';
+  row.append(key, result);
+  log.append(row);
+  if (log.children.length > MAX_ROWS) log.firstElementChild.remove();
+
+  total.textContent = `${plural(requests, 'clique', 'cliques')}, ${plural(charges, 'cobrança', 'cobranças')}. Total cobrado: ${money(charges * PRICE)}.`;
+  total.classList.toggle('is-wrong', charges > 1);
+  resetButton.disabled = false;
+});
+keyInput.addEventListener('change', resetDemo);
+resetButton.addEventListener('click', () => { resetDemo(); $('demo-pay').focus(); });
+
+/* Gráfico: valores de resultados/metricas_por_k.csv, do repositório clustering_IA. */
+const silhouette = [[2, .2593], [3, .2849], [4, .2586], [5, .2315], [6, .2372], [7, .2036], [8, .1570], [9, .1499], [10, .1436]];
+const best = Math.max(...silhouette.map(([, value]) => value));
+const format = value => value.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const readout = $('chart-readout');
+silhouette.forEach(([k, value]) => {
+  const bar = document.createElement('button');
+  bar.type = 'button';
+  bar.className = value === best ? 'bar is-best' : 'bar';
+  bar.setAttribute('aria-label', `k igual a ${k}, silhueta ${format(value)}`);
+  const plot = document.createElement('span');
+  plot.className = 'bar-plot';
+  const fill = document.createElement('span');
+  fill.className = 'bar-fill';
+  fill.style.height = `${value / .3 * 100}%`;
+  if (value === best) fill.dataset.value = format(value);
+  plot.append(fill);
+  const tick = document.createElement('span');
+  tick.className = 'bar-tick';
+  tick.textContent = k;
+  bar.append(plot, tick);
+  const show = () => { readout.textContent = `Com ${k} grupos, silhueta de ${format(value)}${value === best ? ', a maior de todas' : ''}.`; };
+  ['pointerenter', 'focus', 'click'].forEach(type => bar.addEventListener(type, show));
+  $('bars').append(bar);
+
+  const line = $('values').tBodies[0].insertRow();
+  line.insertCell().textContent = k;
+  line.insertCell().textContent = format(value);
+});
+
+/* Copiar e-mail */
+const copyStatus = $('copy-status');
+$('copy-email').addEventListener('click', async () => {
+  const email = $('email');
   try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(copyButton.dataset.email);
-      copied = true;
-    }
-  } catch (_) {}
-  if (!copied) copied = fallbackCopy(copyButton.dataset.email);
-  copyButton.disabled = false;
-  copyButton.querySelector('span').textContent = copied ? 'E-mail copiado!' : 'Selecione o e-mail';
-  copyStatus.textContent = copied ? 'E-mail copiado para a área de transferência.' : 'Não foi possível copiar automaticamente. Selecione e copie o endereço de e-mail exibido.';
-  if (!copied) {
-    const range = document.createRange();
-    range.selectNodeContents(document.querySelector('.contact-email'));
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
+    await navigator.clipboard.writeText(email.textContent);
+    copyStatus.textContent = 'E-mail copiado.';
+  } catch (_) {
+    getSelection().selectAllChildren(email);
+    copyStatus.textContent = 'O navegador bloqueou a cópia. O endereço está selecionado: use Ctrl+C.';
   }
-  copyReset = setTimeout(() => {
-    copyButton.querySelector('span').textContent = 'Copiar e-mail';
-    copyStatus.textContent = '';
-  }, 3000);
 });
-
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-if ('IntersectionObserver' in window && !reducedMotion.matches) {
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('visible');
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.06 });
-  document.querySelectorAll('.reveal').forEach(element => observer.observe(element));
-  root.classList.add('motion-ready');
-}
-
-const sections = [...document.querySelectorAll('main section[id]')];
-const links = [...navLinks.querySelectorAll('a')];
-const progress = document.querySelector('.scroll-progress');
-let scrollPending = false;
-function updateScroll() {
-  const scrollable = root.scrollHeight - window.innerHeight;
-  progress.style.transform = `scaleX(${scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0})`;
-  let active = sections[0].id;
-  const marker = Math.min(210, window.innerHeight * .3);
-  sections.forEach(section => {
-    if (section.getBoundingClientRect().top <= marker) active = section.id;
-  });
-  if (scrollable > 0 && window.scrollY >= scrollable - 8) active = 'contato';
-  links.forEach(link => {
-    const selected = link.hash === `#${active}`;
-    link.classList.toggle('active', selected);
-    if (selected) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  });
-  scrollPending = false;
-}
-function scheduleScroll() {
-  if (!scrollPending) { scrollPending = true; requestAnimationFrame(updateScroll); }
-}
-window.addEventListener('scroll', scheduleScroll, { passive: true });
-window.addEventListener('resize', scheduleScroll, { passive: true });
-window.addEventListener('load', updateScroll);
-updateScroll();
