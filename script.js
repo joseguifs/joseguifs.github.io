@@ -94,3 +94,21 @@ $('copy-email').addEventListener('click', async () => {
     copyStatus.textContent = 'O navegador bloqueou a cópia. O endereço está selecionado: use Ctrl+C.';
   }
 });
+
+/* Linha que se digita sozinha: passa uma vez pelas frases e para na última. */
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reducedMotion) {
+  document.querySelectorAll('.wave').forEach(wave => wave.pauseAnimations());
+} else {
+  const typing = $('typing');
+  const phrases = ['APIs REST com C#, .NET e FastAPI', 'Modelagem de bancos de dados', 'Arquitetura de software', typing.textContent];
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  (async () => {
+    for (const phrase of phrases) {
+      for (let i = 0; i <= phrase.length; i++) { typing.textContent = phrase.slice(0, i); await wait(45); }
+      if (phrase === phrases[phrases.length - 1]) return;
+      await wait(1100);
+      for (let i = phrase.length; i >= 0; i--) { typing.textContent = phrase.slice(0, i); await wait(18); }
+    }
+  })();
+}
