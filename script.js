@@ -91,24 +91,118 @@ $('copy-email').addEventListener('click', async () => {
     copyStatus.textContent = 'E-mail copiado.';
   } catch (_) {
     getSelection().selectAllChildren(email);
-    copyStatus.textContent = 'O navegador bloqueou a cópia. O endereço está selecionado: use Ctrl+C.';
+    copyStatus.textContent = 'O navegador bloqueou a cópia. Use a opção Copiar no endereço selecionado.';
   }
 });
 
-/* Linha que se digita sozinha: passa uma vez pelas frases e para na última. */
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (reducedMotion) {
-  document.querySelectorAll('.wave').forEach(wave => wave.pauseAnimations());
-} else {
-  const typing = $('typing');
-  const phrases = ['APIs REST com C#, .NET e FastAPI', 'Modelagem de bancos de dados', 'Arquitetura de software', typing.textContent];
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  (async () => {
-    for (const phrase of phrases) {
-      for (let i = 0; i <= phrase.length; i++) { typing.textContent = phrase.slice(0, i); await wait(45); }
-      if (phrase === phrases[phrases.length - 1]) return;
-      await wait(1100);
-      for (let i = phrase.length; i >= 0; i--) { typing.textContent = phrase.slice(0, i); await wait(18); }
-    }
-  })();
+/* Navegação e seção atual */
+const menu = document.querySelector('.menu');
+const nav = $('nav');
+const navLinks = [...nav.querySelectorAll('a'), document.querySelector('.contact-link')];
+const sections = navLinks.map(link => $(link.hash.slice(1)));
+
+menu.hidden = false;
+function closeMenu() {
+  menu.setAttribute('aria-expanded', 'false');
 }
+menu.addEventListener('click', () => {
+  menu.setAttribute('aria-expanded', menu.getAttribute('aria-expanded') !== 'true');
+});
+document.addEventListener('click', event => {
+  if (!menu.contains(event.target)) closeMenu();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+    closeMenu();
+    menu.focus();
+  }
+});
+document.addEventListener('focusin', event => {
+  if (!nav.contains(event.target) && event.target !== menu) closeMenu();
+});
+
+function updateNav() {
+  const atEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const active = atEnd ? sections.length - 1 :
+    sections.findLastIndex(section => section.getBoundingClientRect().top <= innerHeight * .3);
+  navLinks.forEach((link, index) => {
+    if (index === active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll', updateNav, { passive: true });
+window.addEventListener('resize', updateNav);
+
+/* Filtros */
+const filters = document.querySelector('.filters');
+const projects = [...document.querySelectorAll('[data-category]')];
+filters.hidden = false;
+function filterProjects(category) {
+  let count = 0;
+  for (const project of projects) {
+    project.hidden = category !== 'todos' && !project.dataset.category.split(' ').includes(category);
+    if (!project.hidden) count++;
+  }
+  for (const button of filters.children) {
+    button.setAttribute('aria-pressed', button.dataset.filter === category);
+  }
+  $('results').textContent = plural(count, 'projeto', 'projetos');
+  updateNav();
+}
+filters.addEventListener('click', event => {
+  if (event.target.dataset.filter) filterProjects(event.target.dataset.filter);
+});
+
+/* Sem JavaScript, os links apontam para os artigos na própria página. */
+const dialog = $('project');
+const details = $('details');
+function restoreDetail() {
+  const article = dialog.querySelector('.detail');
+  if (!article) return;
+  dialog.removeAttribute('aria-labelledby');
+  article.querySelector('h2').removeAttribute('id');
+  details.append(article);
+}
+function showDetail(target) {
+  restoreDetail();
+  const article = target.closest('.detail');
+  article.querySelector('h2').id = 'detail-title';
+  dialog.setAttribute('aria-labelledby', 'detail-title');
+  dialog.append(article);
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = target === article ? 0 : target.offsetTop - 16;
+}
+if (dialog.showModal) {
+  details.hidden = true;
+  document.querySelectorAll('[data-category] a, .about a').forEach(link => {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      showDetail($(link.hash.slice(1)));
+    });
+  });
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    if (dialog.contains($(location.hash.slice(1)))) history.replaceState(null, '', '#projetos');
+    restoreDetail();
+  });
+}
+function followHash() {
+  const target = $(location.hash.slice(1));
+  if (dialog.open && !target?.closest('.detail')) dialog.close();
+  if (location.hash === '#ia') {
+    filterProjects('ia');
+    $('projetos').scrollIntoView({ behavior: 'instant' });
+  } else if (details.hidden && target?.closest('.detail')) {
+    $('projetos').scrollIntoView({ behavior: 'instant' });
+    showDetail(target);
+  }
+}
+window.addEventListener('hashchange', followHash);
+followHash();
+updateNav();
+$('copy-email').hidden = false;
